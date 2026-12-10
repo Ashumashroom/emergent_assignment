@@ -1,0 +1,34 @@
+import './style.css';
+const root = document.querySelector('#app');
+root.innerHTML = `<header><a href="/" class="brand">Ã¢â€”Ë† BizIntel <span>AI</span></a><span class="badge">Research workspace Ã‚Â· Preview</span></header>
+<main><section class="hero"><div class="eyebrow">FROM BUSINESS IDEA TO INFORMED DECISION</div><h1>Your next business.<br><em>A clearer starting point.</em></h1><p>Explore your investment assumptions and see what evidence you need before choosing a location.</p></section>
+<div class="layout"><section class="panel"><h2>Build your business brief</h2><p>Start with your idea, then model a monthly scenario.</p><form id="brief">
+<label>Business idea<textarea name="business_idea" required maxlength="2000" placeholder="A specialty coffee shop near a university"></textarea></label>
+<div class="pair"><label>Industry<input name="target_industry" required maxlength="120" placeholder="Food & beverage"></label><label>Currency<select name="currency"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option></select></label></div>
+<label>Investment budget<input name="budget" type="number" min="0.01" max="9999999999.99" step="0.01" required placeholder="1000000"></label>
+<label>Candidate locations <small>One per line, up to 8</small><textarea name="regions" required placeholder="Koramangala, Bengaluru&#10;Indiranagar, Bengaluru"></textarea></label>
+<h3>Your monthly assumptions</h3><p class="muted">Use the same currency for all amounts. These are your estimates, not researched market figures.</p>
+<div class="pair"><label>Rent<input name="monthly_rent" type="number" min="0" step="0.01" required placeholder="40000"></label><label>Other operating costs<input name="monthly_opex" type="number" min="0" step="0.01" required placeholder="80000"></label></div>
+<label>Expected revenue<input name="monthly_revenue" type="number" min="0" step="0.01" required placeholder="180000"></label>
+<label>Analysis mode<select name="mode"><option value="scenario">Financial scenario (no API key needed)</option><option value="research">Gemini research (local backend, API key required)</option></select></label><button id="submit">Calculate scenario Ã¢â€ â€™</button><p id="error" role="alert"></p></form></section>
+<section id="results" aria-live="polite"><div class="panel empty"><div class="orb">Ã¢â€”Ë†</div><h2>See the whole picture</h2><p>Your scenario will show monthly costs, profitability, payback and research gaps across eight specialist areas.</p><div class="tags"><span>Market</span><span>Competition</span><span>Demographics</span><span>Real estate</span><span>Financials</span><span>Compliance</span><span>Risk</span><span>Locations</span></div><p class="muted">Live AI research is not connected yet.</p></div></section></div></main><footer>BizIntel AI Ã‚Â· Evidence before investment</footer>`;
+const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+let report;
+document.querySelector('#brief').addEventListener('submit', async event => {
+ event.preventDefault(); const button = document.querySelector('#submit'); const error = document.querySelector('#error'); error.textContent = ''; button.disabled = true; button.textContent = 'CalculatingÃ¢â‚¬Â¦';
+ const data = Object.fromEntries(new FormData(event.target)); data.target_regions = data.regions.split(/\n/).map(x=>x.trim()).filter(Boolean); delete data.regions; const live = data.mode === 'research'; delete data.mode;
+ try {
+  const base = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  const response = await fetch(base + (live ? '/api/research/' : '/api/scenarios/'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data), signal:AbortSignal.timeout(live ? 600000 : 30000)});
+  const result = await response.json(); if (!response.ok) throw new Error(Object.entries(result).map(([key,value])=>key + ': ' + value).join(' Ã‚Â· '));
+  report = result;
+  if (live) {
+   document.querySelector('#results').innerHTML = `<div class="panel"><h2>Gemini research Â· ${escape(result.status)}</h2><div class="notice">${escape(result.notice)}</div>${Object.entries(result.agents).map(([name,agent])=>`<article class="research"><h3>${escape(name)} Â· ${escape(agent.status)}</h3><p style="white-space:pre-wrap">${escape(agent.summary)}</p><ul>${agent.sources.filter(s=>/^https?:\/\//.test(s.uri)).map(s=>`<li><a href="${escape(s.uri)}" target="_blank" rel="noopener noreferrer">${escape(s.title || s.uri)}</a></li>`).join('')}</ul>${agent.grounding?.searchEntryPoint?.renderedContent ? `<iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${escape(agent.grounding.searchEntryPoint.renderedContent)}" style="width:100%;border:0"></iframe>` : ''}</article>`).join('')}</div>`;
+   return;
+  }
+  const f=result.financials; const money=value=>new Intl.NumberFormat(undefined,{style:'currency',currency:result.currency,maximumFractionDigits:0}).format(value);
+  document.querySelector('#results').innerHTML = `<div class="panel"><div class="eyebrow">SCENARIO REPORT</div><h2>${escape(result.business_idea)}</h2><p>${result.regions.map(escape).join(' Ã‚Â· ')}</p><div class="notice">${escape(result.notice)}</div><div class="metrics"><article><small>Monthly profit / loss</small><strong>${money(f.monthly_profit)}</strong></article><article><small>Monthly costs</small><strong>${money(f.monthly_cost)}</strong></article><article><small>Investment payback</small><strong>${f.payback_months === null ? 'Not reached' : f.payback_months + ' months'}</strong></article><article><small>Break-even revenue / month</small><strong>${money(f.break_even_monthly_revenue)}</strong></article></div><p class="muted">Payback assumes the entire budget is invested and monthly profit stays constant. Six months of operating costs ${f.six_month_costs_covered ? 'fit' : 'do not fit'} within the budget; startup spending is excluded.</p><h3>Research readiness</h3>${result.sections.map(s=>`<article class="research"><span class="status ${s.status}">${s.status==='calculated'?'Calculated':'Needs evidence'}</span><h4>${escape(s.name)}</h4><p>${escape(s.summary)}</p></article>`).join('')}<button id="download" class="secondary">Download report JSON</button></div>`;
+  document.querySelector('#download').onclick = ()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})); const a=document.createElement('a'); a.href=url; a.download='bizintel-scenario.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ } catch (err) { error.textContent = err instanceof TypeError ? 'Cannot reach the backend. Start the API server and check its URL.' : err.message; }
+ finally {button.disabled=false; button.textContent='Calculate scenario Ã¢â€ â€™';}
+});
