@@ -21,7 +21,7 @@ def generate(role, brief, context=None):
     key = os.environ.get("GEMINI_API_KEY", "")
     if not key:
         raise ResearchError("Set GEMINI_API_KEY on the backend to enable live research.")
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     if not re.fullmatch(r"[a-zA-Z0-9.-]+", model):
         raise ResearchError("Invalid GEMINI_MODEL configuration.")
     prompt = (
