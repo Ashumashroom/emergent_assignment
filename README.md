@@ -16,7 +16,7 @@ python -m venv .venv
 $env:GEMINI_API_KEY = "your-key"
 .venv/Scripts/python manage.py runserver 127.0.0.1:8000
 ```
-Do not commit your key. `.env.example` lists settings; `.env` is not automatically loaded. Gemini model defaults to `gemini-2.5-flash`; override with `GEMINI_MODEL` if needed.
+Do not commit your key. `.env.example` lists settings; `.env` is loaded automatically without overriding existing environment variables. Gemini model defaults to `gemini-2.5-flash`; override with `GEMINI_MODEL` if needed.
 
 ```powershell
 cd frontend

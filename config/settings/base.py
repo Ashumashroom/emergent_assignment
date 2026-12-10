@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[2]
+from dotenv import load_dotenv
+load_dotenv(BASE_DIR / ".env", override=False)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "local-development-only")
 DEBUG = False
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
