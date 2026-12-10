@@ -44,3 +44,11 @@ Live Gemini research is local-only until authenticated access, provider usage li
 Authenticated users, background jobs, saved reports and persistent database; live provider verification; claim-level citation review; comparable location scoring with verified inputs; source accuracy evaluation; Firebase and Render deployment.
 
 Financial scenarios use user assumptions in a single selected currency, with constant monthly costs/revenue and full-budget investment. They exclude unentered startup costs, taxes and financing. Missing research is never replaced with invented location rankings.
+
+## Hosted preview
+Frontend: https://bizintel-ai-ashumashroom.web.app
+Backend: https://bizintel-ai-api.onrender.com/api/health/
+
+The public preview enables financial scenarios only. Gemini research remains unavailable in production. Render uses free compute and may take a minute to wake up.
+
+Rebuild frontend with `VITE_API_BASE_URL=https://bizintel-ai-api.onrender.com`, then run `npx firebase-tools deploy --only hosting --project bizintel-ai-ashumashroom`. Render deploys branch `codex/bizintel-foundation`; trigger manual deployments from the dashboard for this public-repository connection.
