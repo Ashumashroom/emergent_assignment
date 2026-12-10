@@ -1,54 +1,38 @@
 # BizIntel AI
 
-Continued in https://github.com/Ashumashroom/emergent_assignment.
+Map-based business research and streaming business chat.
 
-## Implemented
-- Responsive business brief and report interface; financial scenario and Gemini research modes.
-- Validated API inputs, deterministic financial calculations, report JSON download for scenarios.
-- Gemini orchestrator: five discovery specialists, followed by financial, risk and location synthesis (eight total). Each uses Google Search grounding; partial failures and missing citations are explicit.
-- Existing experimental LangGraph code is preserved but not used by the new API. Its placeholder connectors must not be treated as real data.
+## Features
+- Leaflet/OpenStreetMap map, draggable selected point, area search and 100-3000 m radius (500 m default).
+- OSM category matches and demand anchors filtered by straight-line radius. Web search provides broader context, not guaranteed radius-specific evidence.
+- Groq + Tavily eight-agent reports with streamed progress, citations, partial failures and JSON export.
+- Token-streaming chat, business-brief extraction, report-aware follow-ups and stale-report indicators.
+- Candidate areas use a transparent exploratory heuristic, not verified vacant properties or proven commercial feasibility. Score: 60% min(anchor count/5, 1) + 40%/(1+competitor count), using 250 m around each mapped anchor.
+- Optional financial calculations from user-entered estimates only.
 
-## Run locally (two terminals)
-```powershell
+## Local development
+From repository root:
+```
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python manage.py migrate
-$env:GEMINI_API_KEY = "your-key"
-.venv/Scripts/python manage.py runserver 127.0.0.1:8000
+.venv/Scripts/python manage.py runserver
 ```
-Do not commit your key. `.env.example` lists settings; `.env` is loaded automatically without overriding existing environment variables. Gemini model defaults to `gemini-3.5-flash-lite`; override with `GEMINI_MODEL` if needed.
+Create ignored root `.env` with `GROQ_API_KEY`, `TAVILY_API_KEY` and `GROQ_MODEL=openai/gpt-oss-20b`. Existing shell variables override `.env`.
+In another terminal: `cd frontend`, `npm install`, `npm run dev`.
+Frontend API base is configured with `VITE_API_BASE_URL`. Never put provider keys in Vite variables.
 
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-Open http://localhost:5173. Optional frontend `.env.local`: `VITE_API_BASE_URL=http://127.0.0.1:8000`.
-
-## Verification
-```powershell
-.venv/Scripts/python manage.py test apps.research.tests
-cd frontend
-npm run build
-```
-Tests cover financial outcomes, validation, credential/production gates, eight-agent sequencing and provider failures. Live Gemini calls require a valid key and available quota; mocked tests do not validate live results.
-
-## Deployment preparation
-Firebase Hosting configuration is included. Build the frontend with `VITE_API_BASE_URL` set to the HTTPS backend URL before deploying. No Firebase project is selected or deployed yet.
-
-Render backend build: `pip install -r requirements.txt`; start: `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`. Set `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS` to the Render hostname, and `CORS_ALLOWED_ORIGINS` to the Firebase HTTPS origin. The scenario API is stateless. No production research history storage is enabled.
-
-Live Gemini research is local-only until authenticated access, provider usage limits and durable job execution are implemented. A request can run multiple minutes and issue eight provider calls. Do not expose the development server publicly. Firebase/Render hosting plans do not determine Gemini usage charges.
-
-## Remaining before production
-Authenticated users, background jobs, saved reports and persistent database; live provider verification; claim-level citation review; comparable location scoring with verified inputs; source accuracy evaluation; Firebase and Render deployment.
-
-Financial scenarios use user assumptions in a single selected currency, with constant monthly costs/revenue and full-budget investment. They exclude unentered startup costs, taxes and financing. Missing research is never replaced with invented location rankings.
+## Test
+`.venv/Scripts/python manage.py test apps.research.tests`
+`cd frontend` then `npm run build`.
 
 ## Hosted preview
 Frontend: https://bizintel-ai-ashumashroom.web.app
-Backend: https://bizintel-ai-api.onrender.com/api/health/
+API: https://bizintel-ai-api.onrender.com
+Firebase project: bizintel-ai-ashumashroom.
+Render: one worker, four threads; use production settings, generated DJANGO_SECRET_KEY and both Firebase HTTPS origins in CORS_ALLOWED_ORIGINS. Add provider keys in Render environment settings. Deploy the tested commit from codex/bizintel-foundation.
 
-The public preview enables financial scenarios only. Gemini research remains unavailable in production. Render uses free compute and may take a minute to wake up.
+To publish frontend, set NODE_ENV=production and VITE_API_BASE_URL=https://bizintel-ai-api.onrender.com before building. Then run `npx firebase-tools deploy --only hosting --project bizintel-ai-ashumashroom` from repository root.
 
-Rebuild frontend with `VITE_API_BASE_URL=https://bizintel-ai-api.onrender.com`, then run `npx firebase-tools deploy --only hosting --project bizintel-ai-ashumashroom`. Render deploys branch `codex/bizintel-foundation`; trigger manual deployments from the dashboard for this public-repository connection.
+## Demo limits
+Anonymous demonstration with one concurrent analysis, per-IP throttles and configurable daily process caps (20 analyses/100 chat messages). These reset on restart and are not a billing guarantee. Before larger deployment use authentication, a shared persistent rate-limit store and background jobs. No persistent chat/report history. Public map infrastructure has no availability guarantee. Cached search/map responses reduce calls. OSM does not provide complete shop coverage, product inventories, footfall, rent, income or vacancy data. All recommendations require independent local validation. Legacy Gemini endpoint remains local-only.
