@@ -36,6 +36,27 @@ class MapTests(TestCase):
         self.assertEqual(result['monthly_profit'],-4000)
         self.assertIsNone(result['payback_months'])
 
+    def test_map_outage_fallback_and_no_quota_bypass(self):
+        with patch('ai_engine.location_intelligence.request_json', side_effect=[
+                ProviderError('Unavailable', retryable=True), {'elements': []}]) as request:
+            self.assertEqual(nearby(self.brief), [])
+            self.assertEqual(request.call_count, 2)
+            self.assertIn('overpass.private.coffee', request.call_args.args[0])
+        cache.clear()
+        with patch('ai_engine.location_intelligence.request_json', side_effect=ProviderError('Quota reached')) as request:
+            with self.assertRaises(ProviderError):
+                nearby(self.brief)
+            self.assertEqual(request.call_count, 1)
+
+    def test_incomplete_map_response_is_not_cached_as_empty(self):
+        with patch('ai_engine.location_intelligence.request_json', return_value={
+                'elements': [], 'remark': 'runtime error: timeout'}):
+            with self.assertRaises(ProviderError):
+                nearby(self.brief)
+        with patch('ai_engine.location_intelligence.request_json', return_value={'elements': []}) as request:
+            self.assertEqual(nearby(self.brief), [])
+            self.assertEqual(request.call_count, 1)
+
     def test_partial_failure_still_finishes_eight_agents(self):
         with patch('ai_engine.location_intelligence.nearby',side_effect=ProviderError('Map down')),patch('ai_engine.location_intelligence.search',return_value=[]),patch('ai_engine.location_intelligence.groq',return_value='Insufficient evidence'):
             events=list(analyze(self.brief))

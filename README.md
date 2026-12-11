@@ -5,6 +5,7 @@ Map-based business research and streaming business chat.
 ## Features
 - Leaflet/OpenStreetMap map, draggable selected point, area search and 100-3000 m radius (500 m default).
 - OSM category matches and demand anchors filtered by straight-line radius. Web search provides broader context, not guaranteed radius-specific evidence.
+- Map queries try the [Private.coffee Overpass instance](https://overpass.private.coffee/) if the primary instance times out or returns an outage/incomplete response. Access and quota errors are not retried on another instance. Failed queries remain unavailable rather than being cached as zero shops.
 - Groq + Tavily eight-agent reports with streamed progress, citations, partial failures and JSON export.
 - Token-streaming chat, business-brief extraction, report-aware follow-ups and stale-report indicators.
 - Candidate areas use a transparent exploratory heuristic, not verified vacant properties or proven commercial feasibility. Score: 60% min(anchor count/5, 1) + 40%/(1+competitor count), using 250 m around each mapped anchor.

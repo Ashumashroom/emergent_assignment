@@ -12,7 +12,9 @@ from django.core.cache import cache
 
 
 class ProviderError(Exception):
-    pass
+    def __init__(self, message, retryable=False):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 def request_json(url, payload=None, key=None, timeout=35):
@@ -28,9 +30,9 @@ def request_json(url, payload=None, key=None, timeout=35):
             return json.load(r)
     except urllib.error.HTTPError as exc:
         message = {401: 'Invalid provider credentials.', 403: 'Provider access denied.', 429: 'Provider quota reached. Please retry later.'}.get(exc.code, 'Research provider is temporarily unavailable.')
-        raise ProviderError(message) from None
+        raise ProviderError(message, retryable=exc.code in (502, 503, 504)) from None
     except (OSError, ValueError) as exc:
-        raise ProviderError('Research provider timed out or returned an invalid response.') from None
+        raise ProviderError('Research provider timed out or returned an invalid response.', retryable=True) from None
 
 
 def groq(messages, json_mode=False, max_tokens=900):
@@ -117,8 +119,19 @@ def nearby(brief):
     if old is not None:
         return old
     query = f'[out:json][timeout:20];(nwr(around:{radius},{lat},{lon})["{key}"~"^({value})$"];nwr(around:{radius},{lat},{lon})["amenity"~"^(school|college|university|hospital|marketplace)$"];nwr(around:{radius},{lat},{lon})["railway"="station"];);out center tags 250;'
-    url = 'https://overpass-api.de/api/interpreter?' + urllib.parse.urlencode({'data': query})
-    result = request_json(url, timeout=30)
+    # Use a second public instance only for outages/timeouts, never quota or access errors.
+    endpoints = ('https://overpass-api.de/api/interpreter',
+                 'https://overpass.private.coffee/api/interpreter')
+    for index, endpoint in enumerate(endpoints):
+        try:
+            result = request_json(endpoint + '?' + urllib.parse.urlencode({'data': query}), timeout=30)
+            # Overpass can return HTTP 200 with a runtime error and incomplete elements.
+            if result.get('remark') or not isinstance(result.get('elements'), list):
+                raise ProviderError('Map provider returned incomplete data.', retryable=True)
+            break
+        except ProviderError as exc:
+            if not exc.retryable or index == len(endpoints) - 1:
+                raise
     import re
     places = []
     for item in result.get('elements', []):
